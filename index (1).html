@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DTM Ball</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* layout: one column; a sticky score block on top (score, progress bar, target tick), five subject rows, then a target helper. Indigo accent. */
+:root{
+ --bg:#f1f3fa;--surface:#ffffff;--fg:#14193a;--muted:#59618a;--line:#d6dbf0;
+ --accent:#2c46c8;--accent-fg:#ffffff;--soft:#e3e8fb;--gold:#b87d00;--good:#17794a;
+ --display:'Unbounded',system-ui,sans-serif;--text:'Onest',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#0d1020;--surface:#161a33;--fg:#e8ebfa;--muted:#9aa3cf;--line:#2b3260;
+ --accent:#8ea0ff;--accent-fg:#0b1030;--soft:#1f2548;--gold:#f0b429;--good:#5fd890;color-scheme:dark}}
+:root[data-theme="dark"]{
+ --bg:#0d1020;--surface:#161a33;--fg:#e8ebfa;--muted:#9aa3cf;--line:#2b3260;
+ --accent:#8ea0ff;--accent-fg:#0b1030;--soft:#1f2548;--gold:#f0b429;--good:#5fd890;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 var(--text);
+ padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header>div:first-child{min-width:0}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font:700 24px/1.1 var(--display);margin:0}
+.tag{margin:6px 0 0;color:var(--muted);font-size:14px}
+.seg{flex:none;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;color:var(--muted);padding:8px 11px;font:700 13px var(--text);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.res{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--accent);color:var(--accent-fg);border-radius:16px;padding:16px 18px;box-shadow:0 6px 18px rgb(0 0 0/.18)}
+.res .k{font:700 12px var(--text);letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.res .v{font:700 36px/1.1 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
+.res .v small{font-size:16px;opacity:.8;font-weight:500}
+.bar{position:relative;height:10px;border-radius:5px;background:rgb(255 255 255/.28);margin-top:12px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--accent-fg);width:0}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--gold);box-shadow:0 0 0 2px var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 18px;min-width:0}
+.row{padding:14px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.rh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rh b{font-weight:700}
+.m{color:var(--muted);font-size:13px}
+.rb{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:48px;height:48px;border-radius:12px;border:0;background:var(--soft);font:700 24px var(--display);cursor:pointer;flex:none}
+.step button:active{transform:scale(.95)}
+.step input{width:64px;height:48px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:700 22px var(--display);padding:0;min-width:0}
+.mx{color:var(--muted);font-size:14px}
+.pt{font:700 20px var(--display);font-variant-numeric:tabular-nums;text-align:right}
+.pt small{display:block;font:500 12px var(--text);color:var(--muted)}
+.tcard{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.lbl{font:700 13px var(--text);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#tg{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:700 22px var(--display);min-width:0}
+.msg{margin:0;font-size:15px;min-height:1.4em}
+.msg.ok{color:var(--good);font-weight:700}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:13px 16px;font:700 15px var(--text);cursor:pointer}
+.src{color:var(--muted);font-size:13px;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <div><h1>DTM Ball</h1><p class="tag" data-i18n="tagline"></p></div>
+  <div class="seg" role="group" aria-label="Language" id="langs">
+   <button data-lang="uz">UZ</button><button data-lang="ru">RU</button><button data-lang="en">EN</button>
+  </div>
+ </header>
+
+ <div class="res" aria-live="polite">
+  <div class="k" data-i18n="score"></div>
+  <div class="v"><span id="tot">0</span> <small>/ 189</small></div>
+  <div class="bar"><i id="fill"></i><b id="tick" hidden></b></div>
+ </div>
+
+ <div class="card" id="rows"></div>
+
+ <div class="card tcard">
+  <label class="lbl" for="tg" data-i18n="target"></label>
+  <input id="tg" type="text" inputmode="decimal" autocomplete="off" data-ph="targetPh">
+  <p class="msg" id="msg" aria-live="polite"></p>
+ </div>
+
+ <button class="btn" id="copy" data-i18n="copy"></button>
+ <p class="src" data-i18n="note"></p>
+</div>
+
+<script>
+const T={
+uz:{tagline:"To'g'ri javoblardan ballni hisoblang",score:"Sizning ballingiz",target:"Maqsad ball",targetPh:"masalan, 150",
+ s1:"1-asosiy fan",s2:"2-asosiy fan",ln:"Ona tili",mt:"Matematika",hs:"O'zbekiston tarixi",
+ q:"{n} savol × {w}",pts:"ball",need:"Maqsadga yana {n} ball kerak.",more:"Qo'shimcha to'g'ri javoblar:",reached:"Maqsadga erishdingiz!",
+ copy:"Natijani nusxalash",copied:"Nusxalandi!",note:"2026/2027 qabul qoidalari: 90 savol, eng ko'p 189 ball. Qoidalar o'zgarsa, DTM rasmiy saytidan tekshiring.",right:"to'g'ri"},
+ru:{tagline:"Посчитайте балл по числу верных ответов",score:"Ваш балл",target:"Желаемый балл",targetPh:"например, 150",
+ s1:"Профильный предмет 1",s2:"Профильный предмет 2",ln:"Родной язык",mt:"Математика",hs:"История Узбекистана",
+ q:"{n} вопросов × {w}",pts:"балл.",need:"До цели не хватает {n} балла.",more:"Нужно ещё верных ответов:",reached:"Цель достигнута!",
+ copy:"Скопировать результат",copied:"Скопировано!",note:"Правила приёма 2026/2027: 90 вопросов, максимум 189 баллов. Если правила изменятся, проверьте на официальном сайте DTM.",right:"верных"},
+en:{tagline:"Work out your score from correct answers",score:"Your score",target:"Target score",targetPh:"e.g. 150",
+ s1:"Main subject 1",s2:"Main subject 2",ln:"Native language",mt:"Mathematics",hs:"History of Uzbekistan",
+ q:"{n} questions × {w}",pts:"pts",need:"You need {n} more points.",more:"Extra correct answers needed:",reached:"Target reached!",
+ copy:"Copy result",copied:"Copied!",note:"Based on the 2026/2027 admission rules: 90 questions, 189 points maximum. If the rules change, check the official DTM site.",right:"correct"}};
+const ROWS=[{k:'s1',max:30,w:31},{k:'s2',max:30,w:21},{k:'ln',max:10,w:11},{k:'mt',max:10,w:11},{k:'hs',max:10,w:11}];
+const $=id=>document.getElementById(id);
+let lang='uz',V={s1:22,s2:18,ln:8,mt:7,hs:9},target='';
+try{const s=JSON.parse(localStorage.getItem('dtm.v1'));
+ if(s){if(T[s.lang])lang=s.lang;if(s.V)ROWS.forEach(r=>{const n=+s.V[r.k];if(n>=0&&n<=r.max)V[r.k]=n});if(typeof s.target==='string')target=s.target}
+ else{const n=(navigator.language||'').slice(0,2);if(T[n])lang=n}}catch(e){}
+function save(){try{localStorage.setItem('dtm.v1',JSON.stringify({lang,V,target}))}catch(e){}}
+const t=(k,v)=>{let s=T[lang][k];if(v)for(const a in v)s=s.replace('{'+a+'}',v[a]);return s};
+const dec=s=>lang==='en'?s:s.replace('.',',');
+const sc=x=>dec(x%10===0?String(x/10):(x/10).toFixed(1));
+ROWS.forEach(r=>{const d=document.createElement('div');d.className='row';
+ d.innerHTML=`<div class="rh"><b id="n_${r.k}"></b><span class="m" id="m_${r.k}"></span></div>
+ <div class="rb"><div class="step"><button type="button" data-k="${r.k}" data-d="-1" aria-label="−">−</button>
+ <input id="v_${r.k}" type="text" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${r.k}">
+ <button type="button" data-k="${r.k}" data-d="1" aria-label="+">+</button><span class="mx">/ ${r.max}</span></div>
+ <div class="pt"><span id="p_${r.k}"></span><small id="u_${r.k}"></small></div></div>`;
+ $('rows').appendChild(d)});
+function total(){return ROWS.reduce((a,r)=>a+V[r.k]*r.w,0)}
+function calc(){
+ const tot=total();
+ ROWS.forEach(r=>{$('p_'+r.k).textContent=sc(V[r.k]*r.w);if(document.activeElement!==$('v_'+r.k))$('v_'+r.k).value=V[r.k]});
+ $('tot').textContent=sc(tot);$('fill').style.width=(tot/1890*100)+'%';
+ const tg=parseFloat(target.replace(',','.')),has=isFinite(tg)&&tg>0;
+ const tt=has?Math.min(1890,Math.round(tg*10)):0;
+ $('tick').hidden=!has;if(has)$('tick').style.left=(tt/1890*100)+'%';
+ const m=$('msg');m.className='msg';
+ if(!has){m.textContent='';save();return}
+ let need=tt-tot;
+ if(need<=0){m.textContent=t('reached');m.className='msg ok';save();return}
+ const ex=[];
+ for(const r of ROWS){const room=r.max-V[r.k];if(room<=0)continue;const n=Math.min(room,Math.ceil(need/r.w));ex.push(`+${n} ${t(r.k)}`);need-=n*r.w;if(need<=0)break}
+ m.textContent=t('need',{n:sc(tt-tot)})+' '+t('more')+' '+ex.join(', ');
+ save();
+}
+function ui(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(n.dataset.i18n));
+ document.querySelectorAll('[data-ph]').forEach(n=>n.placeholder=t(n.dataset.ph));
+ document.querySelectorAll('#langs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+ ROWS.forEach(r=>{$('n_'+r.k).textContent=t(r.k);$('m_'+r.k).textContent=t('q',{n:r.max,w:dec((r.w/10).toFixed(1))});$('u_'+r.k).textContent=t('pts');$('v_'+r.k).setAttribute('aria-label',t(r.k)+' ('+t('right')+')')});
+ $('tg').value=target;calc();
+}
+$('rows').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;
+ const r=ROWS.find(x=>x.k===b.dataset.k);V[r.k]=Math.max(0,Math.min(r.max,V[r.k]+ +b.dataset.d));$('v_'+r.k).value=V[r.k];calc()});
+$('rows').addEventListener('input',e=>{const i=e.target.closest('input');if(!i)return;
+ const r=ROWS.find(x=>'v_'+x.k===i.id);const d=i.value.replace(/\D/g,'').slice(0,2);
+ const n=Math.min(r.max,parseInt(d||'0',10));V[r.k]=n;i.value=d===''?'':String(n);calc()});
+$('rows').addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')e.target.select()});
+$('rows').addEventListener('focusout',e=>{if(e.target.tagName==='INPUT')calc()});
+$('tg').addEventListener('input',e=>{target=e.target.value.replace(/[^\d.,]/g,'').slice(0,6);e.target.value=target;calc()});
+document.querySelectorAll('#langs button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;ui()}));
+$('copy').addEventListener('click',()=>{
+ const txt=`DTM Ball: ${sc(total())} / 189 (`+ROWS.map(r=>`${t(r.k)} ${V[r.k]}/${r.max}`).join(', ')+')';
+ const done=()=>{$('copy').textContent=t('copied');setTimeout(()=>$('copy').textContent=t('copy'),1500)};
+ const fb=()=>{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();done()};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fb);else fb();
+});
+ui();
+</script>
+</body>
+</html>
